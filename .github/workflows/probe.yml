@@ -1,9 +1,6 @@
 name: probe
 
 on:
-  push:
-    branches: [main]
-    paths: ['lib/bazaar.test.ts']
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
