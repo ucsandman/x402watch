@@ -1,6 +1,12 @@
 # x402watch
 
-Which paid APIs actually answer. Every x402 endpoint listed on the Coinbase Bazaar and x402scan, probed unpaid every six hours, ranked by whether it is reachable, charges what it declared, and how fast it answers.
+x402watch checks paid API listings from Coinbase Bazaar and x402scan every six hours.
+It sends unpaid requests and compares response time, availability and the quoted price.
+A 402 response tells you the paywall answered. It does not verify delivery after payment.
+
+**Coverage is partial.** A listing missing from the feed may be outside the crawler's
+[current discovery window](https://github.com/ucsandman/x402watch/issues/1).
+For a client that can make paid requests, see [x402-data-mcp](https://github.com/ucsandman/x402-data-mcp).
 
 Live: https://x402watch.vercel.app · JSON: https://x402watch.vercel.app/api/feed
 
