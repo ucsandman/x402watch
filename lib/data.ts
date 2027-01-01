@@ -1,6 +1,23 @@
 import type { Row } from './types';
 import { statusClass, type StatusClass } from './score';
-import latest from '@/data/latest.json';
+import { joinRows } from './parts';
+import index from '@/data/latest/index.json';
+import p0 from '@/data/latest/0.json';
+import p1 from '@/data/latest/1.json';
+import p2 from '@/data/latest/2.json';
+import p3 from '@/data/latest/3.json';
+import p4 from '@/data/latest/4.json';
+import p5 from '@/data/latest/5.json';
+import p6 from '@/data/latest/6.json';
+import p7 from '@/data/latest/7.json';
+import p8 from '@/data/latest/8.json';
+import p9 from '@/data/latest/9.json';
+import p10 from '@/data/latest/10.json';
+import p11 from '@/data/latest/11.json';
+import p12 from '@/data/latest/12.json';
+import p13 from '@/data/latest/13.json';
+import p14 from '@/data/latest/14.json';
+import p15 from '@/data/latest/15.json';
 
 export interface Feed {
   generatedAt: string;
@@ -8,7 +25,13 @@ export interface Feed {
   rows: Row[];
 }
 
-export const feed = latest as Feed;
+const parts = [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15] as unknown as Row[][];
+
+export const feed: Feed = {
+  generatedAt: index.generatedAt,
+  count: index.count,
+  rows: joinRows(index.order, parts),
+};
 
 export interface Query {
   q?: string;
