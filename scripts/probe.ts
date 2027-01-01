@@ -1,7 +1,7 @@
 // Crawl both discovery surfaces, probe every endpoint once, roll the history, write data/.
 // Usage: node scripts/probe.ts [--max N]   (Node 24 runs .ts directly)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { crawlBazaar, crawlScan, mergeTargets } from '../lib/crawl.ts';
+import { crawlBazaar, crawlScan, lastScanTargets, mergeTargets } from '../lib/crawl.ts';
 import { PARTS, packProbes, partOf, splitRows, unpackProbes, type PackedProbe } from '../lib/parts.ts';
 import { probeAll } from '../lib/probe.ts';
 import { KEEP, scoreAll, statusClass } from '../lib/score.ts';
@@ -13,8 +13,13 @@ const max = maxArg > -1 ? Number(process.argv[maxArg + 1]) : Infinity;
 const [bazaar, scan] = await Promise.all([
   crawlBazaar(100, max),
   crawlScan().catch((e: Error) => {
-    console.error('x402scan crawl failed:', e.message);
-    return [];
+    // Treating a failed crawl as an empty list would delist every x402scan endpoint and
+    // erase its history, so probe what x402scan listed last time instead.
+    console.error('x402scan crawl failed, reusing its last list:', e.message);
+    if (!existsSync('data/latest')) return [];
+    return Array.from({ length: PARTS }, (_, i) =>
+      lastScanTargets(JSON.parse(readFileSync(`data/latest/${i}.json`, 'utf8'))),
+    ).flat();
   }),
 ]);
 const targets = mergeTargets(bazaar, scan).slice(0, max);
