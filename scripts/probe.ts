@@ -1,32 +1,46 @@
-// Crawl both discovery surfaces, probe every endpoint once, roll the history, write data/.
+// Crawl the discovery surfaces, probe every endpoint once, roll the history, write data/.
 // Usage: node scripts/probe.ts [--max N]   (Node 24 runs .ts directly)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { crawlBazaar, crawlScan, lastScanTargets, mergeTargets } from '../lib/crawl.ts';
+import { crawlBazaar, crawlPayai, crawlScan, lastTargets, mergeTargets } from '../lib/crawl.ts';
 import { PARTS, packProbes, partOf, splitRows, unpackProbes, type PackedProbe } from '../lib/parts.ts';
 import { probeAll } from '../lib/probe.ts';
 import { KEEP, scoreAll, statusClass } from '../lib/score.ts';
-import type { History } from '../lib/types.ts';
+import type { History, Source, Target } from '../lib/types.ts';
 
 const maxArg = process.argv.indexOf('--max');
 const max = maxArg > -1 ? Number(process.argv[maxArg + 1]) : Infinity;
 
-const [bazaar, scan] = await Promise.all([
+// Treating a failed crawl as an empty list would delist every endpoint only that directory
+// lists and erase its history, so fall back to what it listed last time.
+function lastListed(source: Source): Target[] {
+  if (!existsSync('data/latest')) return [];
+  return Array.from({ length: PARTS }, (_, i) =>
+    lastTargets(JSON.parse(readFileSync(`data/latest/${i}.json`, 'utf8')), source),
+  ).flat();
+}
+
+let payaiFailed = false;
+const [bazaar, payai, scan] = await Promise.all([
   crawlBazaar(100, max),
+  crawlPayai(100, max).catch((e: Error) => {
+    console.error('payai crawl failed, reusing its last list:', e.message);
+    payaiFailed = true;
+    return lastListed('payai');
+  }),
   crawlScan().catch((e: Error) => {
-    // Treating a failed crawl as an empty list would delist every x402scan endpoint and
-    // erase its history, so probe what x402scan listed last time instead.
     console.error('x402scan crawl failed, reusing its last list:', e.message);
-    if (!existsSync('data/latest')) return [];
-    return Array.from({ length: PARTS }, (_, i) =>
-      lastScanTargets(JSON.parse(readFileSync(`data/latest/${i}.json`, 'utf8'))),
-    ).flat();
+    return lastListed('x402scan');
   }),
 ]);
-const targets = mergeTargets(bazaar, scan).slice(0, max);
-console.log(`crawled bazaar=${bazaar.length} x402scan=${scan.length} unique=${targets.length}`);
+// PayAI first so Bazaar and x402scan fields win where a URL is listed on more than one.
+const targets = mergeTargets(payai, bazaar, scan).slice(0, max);
+console.log(`crawled bazaar=${bazaar.length} payai=${payai.length} x402scan=${scan.length} unique=${targets.length}`);
 
+// A reused PayAI list has no example bodies, and a probe without one could mark a healthy
+// endpoint as broken. Leave the endpoints only PayAI lists as they were.
+const toProbe = payaiFailed ? targets.filter((t) => t.sources.some((s) => s !== 'payai')) : targets;
 const t0 = Date.now();
-const probes = await probeAll(targets);
+const probes = await probeAll(toProbe);
 console.log(`probed ${probes.size} in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 
 const history: History = {};
@@ -38,7 +52,8 @@ if (existsSync('data/history')) {
   }
 }
 for (const [url, p] of probes) history[url] = [...(history[url] ?? []), p].slice(-KEEP);
-for (const url of Object.keys(history)) if (!probes.has(url)) delete history[url]; // delisted
+const listed = new Set(targets.map((t) => t.url));
+for (const url of Object.keys(history)) if (!listed.has(url)) delete history[url]; // delisted
 
 const rows = scoreAll(targets, history);
 const packed: Record<string, PackedProbe[]>[] = Array.from({ length: PARTS }, () => ({}));

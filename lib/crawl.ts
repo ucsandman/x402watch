@@ -1,15 +1,16 @@
 import type { Row, Source, Target } from './types';
 
 const BAZAAR = 'https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources';
+const PAYAI = 'https://facilitator.payai.network/discovery/resources';
 const SCAN = 'https://www.x402scan.com/api/trpc/public.resources.search';
 
-async function bazaarPage(offset: number, pageSize: number): Promise<Response> {
-  const url = `${BAZAAR}?limit=${pageSize}&offset=${offset}`;
+async function discoveryPage(base: string, source: Source, offset: number, pageSize: number): Promise<Response> {
+  const url = `${base}?limit=${pageSize}&offset=${offset}`;
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
     if (res.ok) return res;
     await res.body?.cancel().catch(() => {});
-    const error = new Error(`bazaar ${res.status} offset=${offset} attempts=${attempt + 1}`);
+    const error = new Error(`${source} ${res.status} offset=${offset} attempts=${attempt + 1}`);
     if (res.status !== 429 || attempt >= 3) throw error;
 
     const hint = res.headers.get('retry-after')?.trim() ?? '';
@@ -23,21 +24,33 @@ async function bazaarPage(offset: number, pageSize: number): Promise<Response> {
 }
 
 // Coinbase x402 Bazaar: offset-paginated, public, no key.
-export async function crawlBazaar(pageSize = 100, max = Infinity): Promise<Target[]> {
+export function crawlBazaar(pageSize = 100, max = Infinity): Promise<Target[]> {
+  return crawlDiscovery(BAZAAR, 'bazaar', pageSize, max);
+}
+
+// PayAI facilitator discovery: same /discovery/resources shape as the Bazaar, public, no key.
+export async function crawlPayai(pageSize = 100, max = Infinity): Promise<Target[]> {
+  const found = await crawlDiscovery(PAYAI, 'payai', pageSize, max);
+  // The page links every row, so one listing without a web address would break it.
+  return found.filter((t) => /^https?:$/.test(URL.parse(t.url)?.protocol ?? ''));
+}
+
+async function crawlDiscovery(base: string, source: Source, pageSize: number, max: number): Promise<Target[]> {
   const out: Target[] = [];
   for (let offset = 0; offset < max; offset += pageSize) {
-    const res = await bazaarPage(offset, pageSize);
+    const res = await discoveryPage(base, source, offset, pageSize);
     const j = await res.json();
     for (const it of j.items ?? []) {
       const info = it.metadata?.bazaar?.info ?? it.extensions?.bazaar?.info;
-      const input = info?.input;
+      // PayAI also puts the method and example body in a top-level inputSchema when there is no bazaar extension.
+      const input = info?.input ?? it.inputSchema;
       const accept = it.accepts?.[0];
       out.push({
         url: it.resource,
-        sources: ['bazaar'],
+        sources: [source],
         method: input?.method === 'POST' ? 'POST' : 'GET',
         body: input?.body,
-        description: it.description,
+        description: it.description ?? accept?.description,
         declaredAmount: accept?.amount ?? accept?.maxAmountRequired,
         network: accept?.network,
         payTo: accept?.payTo,
@@ -114,19 +127,21 @@ export function mergeTargets(...lists: Target[][]): Target[] {
   return [...byUrl.values()];
 }
 
-// What crawlScan would have returned, rebuilt from the last published rows.
-export function lastScanTargets(rows: Row[]): Target[] {
+// What a directory's crawl would have returned, rebuilt from the last published rows.
+// Example bodies are not published, so they are missing here.
+export function lastTargets(rows: Row[], source: Source): Target[] {
   return rows
-    .filter((r) => r.sources.includes('x402scan'))
-    .map(({ url, method, description, declaredAmount, network, payTo }) => ({
+    .filter((r) => r.sources.includes(source))
+    .map(({ url, method, description, declaredAmount, network, payTo, hasInputExample, hasOutputExample }) => ({
       url,
-      sources: ['x402scan' as Source],
+      sources: [source],
       method,
       description,
       declaredAmount,
       network,
       payTo,
-      hasInputExample: false,
-      hasOutputExample: false,
+      // crawlScan never sets these; the Bazaar's own values must not be credited to x402scan.
+      hasInputExample: source !== 'x402scan' && hasInputExample,
+      hasOutputExample: source !== 'x402scan' && hasOutputExample,
     }));
 }
