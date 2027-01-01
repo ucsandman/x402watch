@@ -44,7 +44,7 @@ No environment variables. No database.
 | `limit` | 1 to 1000, default 100 |
 | `offset` | default 0 |
 
-Rows carry `score`, `uptime`, `medianMs`, `livePrice`, `declaredAmount` (smallest units, USDC has 6 decimals), `priceDrift`, `payers30d`, `tape` (last 30 HTTP statuses).
+Rows carry `score`, `uptime`, `medianMs`, `livePrice`, `declaredAmount` (smallest units, USDC has 6 decimals), `priceDrift`, `payers30d`, `tape` (last 30 HTTP statuses). `vet402`, when present, has the last `day` that [vet402](https://vet402.com) paid the endpoint on the row's `network` and content came back, and a link to the `record`. It covers the 90 days before `vet402AsOf`. It is not scored, and a missing field is not a failure.
 
 ## Sellers
 

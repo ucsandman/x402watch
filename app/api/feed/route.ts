@@ -11,7 +11,7 @@ export function GET(req: Request) {
   const offset = Math.max(Number(u.searchParams.get('offset')) || 0, 0);
   const rows = filterRows({ q, status });
   return NextResponse.json(
-    { generatedAt: feed.generatedAt, total: rows.length, limit, offset, rows: rows.slice(offset, offset + limit) },
+    { generatedAt: feed.generatedAt, vet402AsOf: feed.vet402AsOf, total: rows.length, limit, offset, rows: rows.slice(offset, offset + limit) },
     { headers: { 'cache-control': 'public, max-age=300, s-maxage=3600', 'access-control-allow-origin': '*' } },
   );
 }

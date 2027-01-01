@@ -23,6 +23,7 @@ export interface Feed {
   generatedAt: string;
   count: number;
   rows: Row[];
+  vet402AsOf?: string;
 }
 
 const parts = [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15] as unknown as Row[][];
@@ -31,6 +32,7 @@ export const feed: Feed = {
   generatedAt: index.generatedAt,
   count: index.count,
   rows: joinRows(index.order, parts),
+  vet402AsOf: (index as { vet402AsOf?: string }).vet402AsOf,
 };
 
 export interface Query {

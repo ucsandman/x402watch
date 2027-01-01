@@ -12,7 +12,7 @@ Agent builders choosing which x402 endpoint to wire into a paying agent, and sel
 
 ## What it does
 
-Pulls every resource from the Bazaar and PayAI discovery APIs and x402scan, merged by URL. Sends one unpaid request per endpoint with the listed method and example body. A healthy paid endpoint answers 402 with a PAYMENT-REQUIRED header; the live price is read from that header. Keeps the last 30 probes per endpoint. Score out of 100: uptime counts 60, median latency 15, declared price matching live price 15, listing completeness 10. Probes identify as x402watch/1 and never pay.
+Pulls every resource from the Bazaar and PayAI discovery APIs and x402scan, merged by URL. Sends one unpaid request per endpoint with the listed method and example body. A healthy paid endpoint answers 402 with a PAYMENT-REQUIRED header; the live price is read from that header. Keeps the last 30 probes per endpoint. Score out of 100: uptime counts 60, median latency 15, declared price matching live price 15, listing completeness 10. Probes identify as x402watch/1 and never pay. A row may carry vet402: the last day vet402 (https://vet402.com, CC BY 4.0) paid that endpoint on the row's network and content came back, in the 90 days before vet402AsOf, with a link to the record. It is not scored, and a missing field is not a failure.
 
 ## Pages
 
