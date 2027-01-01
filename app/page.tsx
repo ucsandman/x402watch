@@ -53,6 +53,15 @@ function Strip({ r }: { r: Row }) {
           {u.search}
         </a>
         {r.description && <span className="block text-ink-soft truncate">{r.description}</span>}
+        {r.vet402 && (
+          <a
+            href={r.vet402.record}
+            aria-label={`vet402 paid ${u.host}${u.pathname}, content came back ${r.vet402.day}`}
+            className="block w-fit font-mono text-[13px] text-ink-soft hover:underline"
+          >
+            vet402 paid, content came back {r.vet402.day}
+          </a>
+        )}
       </span>
       <span className="font-mono text-sm md:text-[13px] col-start-2 md:col-start-auto">
         {r.priceDrift ? (
@@ -231,6 +240,18 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           example and output example counts 10. Probes are one request each, sent without payment; the 402 challenge
           carries the live price. Payer counts come from the Bazaar and only exist for Coinbase-facilitated endpoints.
         </p>
+        {feed.vet402AsOf && (
+          <p className="mt-3">
+            <span className="text-ink font-medium">Paid calls.</span> x402watch never pays.{' '}
+            <a href="https://vet402.com" className="underline">
+              vet402
+            </a>{' '}
+            buys from endpoints with its own money, and a row shows the last day content came back on the network
+            listed in that row, if that was in the 90 days before {feed.vet402AsOf.slice(0, 10)} (CC BY 4.0). It is not
+            part of the score. No line means no such purchase on that network is on record, often because vet402 has not
+            tried it.
+          </p>
+        )}
         <p className="mt-3">
           <span className="text-ink font-medium">Sellers:</span> fix the listing at the source and the next check picks
           it up.

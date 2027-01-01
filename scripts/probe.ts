@@ -5,7 +5,8 @@ import { crawlBazaar, crawlPayai, crawlScan, lastTargets, mergeTargets } from '.
 import { PARTS, packProbes, partOf, splitRows, unpackProbes, type PackedProbe } from '../lib/parts.ts';
 import { probeAll } from '../lib/probe.ts';
 import { KEEP, scoreAll, statusClass } from '../lib/score.ts';
-import type { History, Source, Target } from '../lib/types.ts';
+import type { History, Row, Source, Target } from '../lib/types.ts';
+import { addDeliveries, fetchDeliveries } from '../lib/vet402.ts';
 
 const maxArg = process.argv.indexOf('--max');
 const max = maxArg > -1 ? Number(process.argv[maxArg + 1]) : Infinity;
@@ -18,6 +19,12 @@ function lastListed(source: Source): Target[] {
     lastTargets(JSON.parse(readFileSync(`data/latest/${i}.json`, 'utf8')), source),
   ).flat();
 }
+
+// Settles here, so a failure can't stop the probe.
+const deliveriesJob = fetchDeliveries().catch((e: Error) => {
+  console.error('vet402 read failed, keeping its last deliveries:', e.message);
+  return null;
+});
 
 let payaiFailed = false;
 const [bazaar, payai, scan] = await Promise.all([
@@ -56,6 +63,14 @@ const listed = new Set(targets.map((t) => t.url));
 for (const url of Object.keys(history)) if (!listed.has(url)) delete history[url]; // delisted
 
 const rows = scoreAll(targets, history);
+const deliveries = await deliveriesJob;
+let vet402AsOf = deliveries?.asOf;
+let lastRows: Row[] = [];
+if (!deliveries && existsSync('data/latest')) {
+  vet402AsOf = JSON.parse(readFileSync('data/latest/index.json', 'utf8')).vet402AsOf;
+  lastRows = Array.from({ length: PARTS }, (_, i) => JSON.parse(readFileSync(`data/latest/${i}.json`, 'utf8'))).flat();
+}
+addDeliveries(rows, deliveries, lastRows);
 const packed: Record<string, PackedProbe[]>[] = Array.from({ length: PARTS }, () => ({}));
 for (const url of Object.keys(history)) packed[partOf(url)][url] = packProbes(history[url]);
 const { order, parts } = splitRows(rows);
@@ -65,8 +80,8 @@ for (let i = 0; i < PARTS; i++) {
   writeFileSync(`data/history/${i}.json`, JSON.stringify(packed[i]));
   writeFileSync(`data/latest/${i}.json`, JSON.stringify(parts[i]));
 }
-writeFileSync('data/latest/index.json', JSON.stringify({ generatedAt: new Date().toISOString(), count: rows.length, order }));
+writeFileSync('data/latest/index.json', JSON.stringify({ generatedAt: new Date().toISOString(), count: rows.length, order, vet402AsOf }));
 
 const counts: Record<string, number> = {};
 for (const r of rows) counts[statusClass(r.lastStatus)] = (counts[statusClass(r.lastStatus)] ?? 0) + 1;
-console.log(`wrote data/latest rows=${rows.length} ${JSON.stringify(counts)} priceDrift=${rows.filter((r) => r.priceDrift).length}`);
+console.log(`wrote data/latest rows=${rows.length} ${JSON.stringify(counts)} priceDrift=${rows.filter((r) => r.priceDrift).length} vet402=${rows.filter((r) => r.vet402).length}`);

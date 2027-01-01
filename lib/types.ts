@@ -35,4 +35,5 @@ export interface Row extends Target {
   checks: number;
   lastChecked: string;
   tape: number[]; // last KEEP statuses, oldest first
+  vet402?: { day: string; record: string }; // last paid call that returned content, not scored
 }
