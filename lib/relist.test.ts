@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lastScanTargets, mergeTargets } from './crawl.ts';
+import { lastTargets, mergeTargets } from './crawl.ts';
 import { scoreAll } from './score.ts';
 import type { Target } from './types.ts';
 
@@ -20,6 +20,6 @@ test('a failed x402scan crawl can be rebuilt from the last rows without changing
   const good = mergeTargets(bazaar, scan);
   const saved = <T>(v: T): T => JSON.parse(JSON.stringify(v)); // drops undefined keys, as data/latest does
   const rows = saved(scoreAll(good, {}));
-  assert.equal(lastScanTargets(rows).length, 2);
-  assert.deepEqual(saved(mergeTargets(bazaar, lastScanTargets(rows))), saved(good));
+  assert.equal(lastTargets(rows, 'x402scan').length, 2);
+  assert.deepEqual(saved(mergeTargets(bazaar, lastTargets(rows, 'x402scan'))), saved(good));
 });
