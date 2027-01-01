@@ -1,0 +1,17 @@
+# Temporary: measures a full x402scan listing crawl. Reads only, writes nothing, probes nothing.
+name: measure
+on:
+  push:
+    branches: [measure/x402scan-crawl]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/measure.ts
