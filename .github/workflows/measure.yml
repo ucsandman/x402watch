@@ -1,4 +1,4 @@
-# Temporary: measures a full x402scan listing crawl. Reads only, writes nothing, probes nothing.
+# Temporary: two x402scan searches and one unpaid check per payforapi.com endpoint. Writes nothing.
 name: measure
 on:
   push:
@@ -8,7 +8,7 @@ permissions:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

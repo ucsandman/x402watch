@@ -53,13 +53,34 @@ export async function crawlBazaar(pageSize = 100, max = Infinity): Promise<Targe
   return out;
 }
 
-// x402scan: tRPC search with an empty query returns everything up to limit.
-// ponytail: 20000 is the largest limit the endpoint accepts (100000 returns 500); paginate if x402scan outgrows it.
-export async function crawlScan(limit = 20000): Promise<Target[]> {
-  const input = encodeURIComponent(JSON.stringify({ json: { search: '', limit } }));
+// Sites x402scan lists but the window below does not reach. Each one is looked up by name.
+// Add a registrable domain here when its owner reports missing endpoints.
+export const SITES = ['payforapi.com'];
+
+async function scanSearch(search: string, limit: number): Promise<Array<Record<string, unknown>>> {
+  const input = encodeURIComponent(JSON.stringify({ json: { search, limit } }));
   const res = await fetch(`${SCAN}?input=${input}`, { signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`x402scan ${res.status}`);
-  const items: Array<Record<string, unknown>> = (await res.json()).result?.data?.json ?? [];
+  return (await res.json()).result?.data?.json ?? [];
+}
+
+// A search matches text anywhere, so keep only the site itself and its subdomains.
+function onSite(url: string, site: string): boolean {
+  const host = URL.parse(url)?.hostname ?? '';
+  return host === site || host.endsWith(`.${site}`);
+}
+
+// x402scan: tRPC search with an empty query returns one window of at most `limit` rows.
+// 20000 is the largest limit the endpoint accepts. The catalog is far larger (442,449 rows on
+// 2027-01-01) and reading all of it is not an option: see docs/DECISIONS.md.
+export async function crawlScan(limit = 20000, sites = SITES): Promise<Target[]> {
+  const items = await scanSearch('', limit);
+  const seen = new Set(items.map((it) => it.resource));
+  for (const site of sites) {
+    for (const it of await scanSearch(site, 1000)) {
+      if (!seen.has(it.resource) && onSite(String(it.resource), site)) items.push(it);
+    }
+  }
   return items.map((it) => {
     const accept = (it.accepts as Array<Record<string, string>> | undefined)?.[0];
     return {
