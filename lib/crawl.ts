@@ -1,4 +1,4 @@
-import type { Source, Target } from './types';
+import type { Row, Source, Target } from './types';
 
 const BAZAAR = 'https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources';
 const SCAN = 'https://www.x402scan.com/api/trpc/public.resources.search';
@@ -91,4 +91,21 @@ export function mergeTargets(...lists: Target[][]): Target[] {
     });
   }
   return [...byUrl.values()];
+}
+
+// What crawlScan would have returned, rebuilt from the last published rows.
+export function lastScanTargets(rows: Row[]): Target[] {
+  return rows
+    .filter((r) => r.sources.includes('x402scan'))
+    .map(({ url, method, description, declaredAmount, network, payTo }) => ({
+      url,
+      sources: ['x402scan' as Source],
+      method,
+      description,
+      declaredAmount,
+      network,
+      payTo,
+      hasInputExample: false,
+      hasOutputExample: false,
+    }));
 }
